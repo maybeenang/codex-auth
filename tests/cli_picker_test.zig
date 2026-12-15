@@ -1124,6 +1124,30 @@ test "Scenario: Given active usage above zero when picking a live auto-switch ta
     try std.testing.expect(target_key == null);
 }
 
+test "Scenario: Given only API keys and unknown usage when picking a live auto-switch target then hold" {
+    const gpa = std.testing.allocator;
+    var reg = makeTestRegistry();
+    defer reg.deinit(gpa);
+
+    const now = std.Io.Timestamp.now(app_runtime.io(), .real).toSeconds();
+    try appendTestAccount(gpa, &reg, "user-1::active", "active@example.com", "", .business);
+    try appendTestAccount(gpa, &reg, "user-1::unknown", "unknown@example.com", "", .business);
+    try appendTestAccount(gpa, &reg, "user-1::key", "key@example.com", "", .business);
+    reg.active_account_key = try gpa.dupe(u8, "user-1::active");
+    reg.accounts.items[0].last_usage = testUsageSnapshotWithResets(now, 20, 100, 3600, 7200);
+    reg.accounts.items[2].auth_mode = .apikey;
+    reg.accounts.items[2].last_usage = testUsageSnapshotWithResets(now, 10, 20, 3600, 7200);
+
+    var rows = try buildSwitchRows(gpa, &reg);
+    defer rows.deinit(gpa);
+    try filterErroredRowsFromSelectableIndices(gpa, &rows);
+    try std.testing.expectEqual(3, rows.selectable_row_indices.len);
+
+    const target = try maybeAutoSwitchTargetKeyAlloc(gpa, .{ .reg = &reg, .usage_overrides = null }, &rows);
+    defer if (target) |key| gpa.free(key);
+    try std.testing.expect(target == null);
+}
+
 test "Scenario: Given usage overrides when rendering switch list then errored rows still show full display numbers" {
     const gpa = std.testing.allocator;
     var reg = makeTestRegistry();

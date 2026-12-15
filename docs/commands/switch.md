@@ -32,6 +32,7 @@ codex-auth switch <query> --json [--no-restart-daemon]
 `codex-auth switch --live` keeps the picker open after each successful switch.
 
 - The display refreshes on a timer.
+- Automatic switching only considers ChatGPT accounts with at least one known usage window and remaining quota in every known window. You can still select API keys and accounts with missing usage manually.
 - A successful switch patches the current display immediately.
 - In-flight refresh results are discarded after a manual switch.
 - Existing usage overlays stay visible until the next scheduled refresh.

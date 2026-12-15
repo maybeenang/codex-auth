@@ -10,19 +10,10 @@ const SwitchSelectionDisplay = selection.SwitchSelectionDisplay;
 const accountKeyForSelectableAlloc = nav.accountKeyForSelectableAlloc;
 const resolveRateWindow = registry.resolveRateWindow;
 
-fn accountHasNoRemaining(rec: *const registry.AccountRecord, now: i64) bool {
-    const rate_5h = resolveRateWindow(rec.last_usage, 300, true);
-    const rate_week = resolveRateWindow(rec.last_usage, 10080, false);
-    const rem_5h = registry.remainingPercentAt(rate_5h, now);
-    const rem_week = registry.remainingPercentAt(rate_week, now);
-    return (rem_5h != null and rem_5h.? == 0) or
-        (rem_week != null and rem_week.? == 0);
-}
-
 fn shouldAutoSwitchActiveAccount(display: SwitchSelectionDisplay, now: i64) bool {
     const active_account_key = display.reg.active_account_key orelse return false;
     const active_idx = registry.findAccountIndexByAccountKey(display.reg, active_account_key) orelse return false;
-    return accountHasNoRemaining(&display.reg.accounts.items[active_idx], now);
+    return registry.usageScoreAt(display.reg.accounts.items[active_idx].last_usage, now) == 0;
 }
 
 fn resetDistanceSeconds(window: ?registry.RateLimitWindow, now: i64) i64 {
@@ -58,7 +49,9 @@ fn bestAutoSwitchCandidateSelectableIndex(
         const account_idx = rows.items[row_idx].account_index orelse continue;
         const rec = &reg.accounts.items[account_idx];
         if (std.mem.eql(u8, rec.account_key, active_account_key)) continue;
-        if (accountHasNoRemaining(rec, now)) continue;
+        if (rec.auth_mode != .chatgpt) continue;
+        const remaining = registry.usageScoreAt(rec.last_usage, now) orelse continue;
+        if (remaining == 0) continue;
 
         if (best_account_idx == null or autoSwitchCandidateIsBetter(rec, &reg.accounts.items[best_account_idx.?], now)) {
             best_selectable_idx = selectable_idx;
